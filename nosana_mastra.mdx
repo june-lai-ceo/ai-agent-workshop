@@ -1,128 +1,758 @@
-# Nosana x Mastra: Building Intelligent AI Agents Locally
+# Nosana x Mastra: 构建智能体
 
-This tutorial guides you through building intelligent AI agents using the Mastra framework and utilizing open-source models from Nosana's decentralized GPU network.
+本教程将指导您使用 Mastra 框架构建智能体，并利用 Nosana 的去中心化 GPU 网络中的开源模型。
 
 ![nosana-mastra](/products/nosana/nosana_mastra.png)
 
-## Understanding the Core Technologies
+## 理解核心技术
 
-### What is Nosana?
+### 什么是 Nosana？
 
-[Nosana](https://nosana.com/?utm_source=aibuilders) is a decentralized GPU marketplace built on Solana that connects GPU owners with AI developers. By leveraging underutilized consumer GPUs globally, Nosana provides cost-effective AI inference compute power at up to 85% lower costs compared to traditional cloud providers. The network processes AI workloads through Docker containers, offering dynamic pricing and seamless integration for production deployments.
+[Nosana](https://nosana.com/?utm_source=aibuilders) 是一个建立在 Solana 区块链上的去中心化 GPU 市场，连接 GPU 拥有者与 AI 开发者。通过利用全球未充分利用的消费级 GPU，Nosana 提供比传统云服务提供商低至 85% 的成本的经济高效的 AI 计算能力。该网络通过 Docker 容器处理 AI 工作负载，提供动态定价和无缝集成以支持生产部署。
 
-Key features include:
-- **Decentralized Infrastructure**: Built on Solana blockchain with peer-to-peer GPU sharing
-- **AI Inference Focus**: Optimized specifically for running trained AI models
-- **Docker-Ready**: Deploy containerized applications with any AI framework
-- **Performance Validation**: All GPUs undergo rigorous benchmarking before deployment
+主要特点包括：
+- **去中心化基础设施**：建立在 Solana 区块链上的点对点 GPU 共享
+- **专注 AI 推理**：专门用于推理运行训练好的 AI 模型
+- **Docker 就绪**：使用任何 AI 框架部署容器化应用程序
+- **性能验证**：所有 GPU 在部署前都经过严格基准测试
 
-### What is Mastra?
+### 什么是 Mastra？
 
-Mastra is an open-source TypeScript framework designed for building production-ready AI agents and workflows. Created by the team behind Gatsby, Mastra provides a comprehensive toolkit with agents, workflows, memory systems, tool integration, and built-in observability. The framework supports the Model Context Protocol (MCP) for seamless tool integration and includes a local playground for testing.
+Mastra 是一个开源的 TypeScript 智能体框架，旨在构建生产就绪的智能体和工作流。Mastra 提供了一个全面的工具包，包括 Agent、工作流、记忆系统、工具集成和内置可观察性。该框架支持模型上下文协议（MCP），以实现无缝工具集成，并包括一个本地 Playground 用于测试。
 
-Core primitives:
-- **Agents**: Autonomous systems that use LLMs and tools to solve tasks
-- **Workflows**: State-machine based orchestration with suspend/resume capabilities
-- **Tools**: Type-safe functions that agents execute to interact with external systems
-- **Memory**: Persistent conversation history and semantic recall
-- **MCP Integration**: Universal plugin system for connecting to external services
+核心功能：
+- **Agent**：使用 LLM 和工具解决任务的自主系统
+- **工作流**：基于 State Machine 的编排，具有挂起/恢复功能
+- **工具**：类型安全的函数，Agent 执行以与外部系统交互
+- **记忆**：持久的对话历史和语义回忆
+- **MCP 集成**：用于连接外部服务的通用插件系统
 
-## Project Setup
+## 项目设置
 
-### Prerequisites
+### 先决条件
 
-Ensure you have the following installed:
-- Node.js 18+ and npm/pnpm
-- Git for version control
-- Nosana account with pre-loaded credits (to deploy and access the GPT-OSS model)
+确保您已安装以下内容：
+- Node.js 20+ 和 npm/pnpm
+- 用于版本控制的 Git
+- 带有预加载积分的 Nosana 账户（以部署和访问 GPT-OSS 模型）
 
-### Initialize Your Mastra Project
+### 创建项目目录
 
-Create a new Mastra project using the CLI:
-
-```bash
-npm create mastra@latest my-agent-project
-```
-
-During setup, you'll see the following prompts:
-
-```
-Where should we create the Mastra files? (default: src/)
-│  src/
-│
-◇  Select a default provider:
-│  OpenAI
-│
-◇  Enter your OpenAI API key?
-│  Skip for now
-│
-◇  Make your IDE into a Mastra expert? (Installs Mastra's MCP server)
-│  Skip for now
-```
-
-Open your project with your favorite IDE:
+创建一个新的项目目录并初始化：
 
 ```bash
+mkdir my-agent-project
 cd my-agent-project
 ```
-### Deploy GPT-OSS 20B Model on Nosana
 
-Before configuring your agent, you need to deploy the GPT-OSS 20B model on Nosana's infrastructure:
+### 创建项目文件
+
+首先，创建 `package.json` 文件：
+
+```json
+{
+  "name": "my-agent-project",
+  "version": "1.0.0",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "dev": "mastra dev",
+    "build": "mastra build",
+    "start": "mastra start"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "description": "",
+  "type": "module",
+  "engines": {
+    "node": ">=20.9.0"
+  },
+  "dependencies": {
+    "@mastra/core": "^0.23.3",
+    "@mastra/evals": "^0.14.2",
+    "@mastra/libsql": "^0.16.1",
+    "@mastra/loggers": "^0.10.18",
+    "@mastra/memory": "^0.15.10",
+    "ollama-ai-provider-v2": "^1.5.2",
+    "zod": "^4.1.12"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.0",
+    "mastra": "^0.17.7",
+    "typescript": "^5.9.3"
+  }
+}
+```
+
+创建 `tsconfig.json` 文件：
+
+```json
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ES2022",
+    "moduleResolution": "bundler",
+    "esModuleInterop": true,
+    "forceConsistentCasingInFileNames": true,
+    "strict": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "outDir": "dist"
+  },
+  "include": [
+    "src/**/*"
+  ]
+}
+```
+
+创建 `.env.example` 文件：
+
+```bash
+# For Nosana Ollama Endpoint with GPT-OSS 20B
+OLLAMA_API_URL=https://YOUR_OWN_NOSANA_URL.node.k8s.prd.nos.ci/api
+MODEL_NAME_AT_ENDPOINT=gpt-oss:20b
+```
+
+### 创建项目目录结构
+
+```bash
+mkdir -p src/mastra/agents
+mkdir -p src/mastra/tools
+mkdir -p src/mastra/workflows
+mkdir -p src/mastra/scorers
+```
+
+### 在 Nosana 上部署 GPT-OSS 20B 模型
+
+在配置智能体之前，您需要在 Nosana 的基础设施上部署 GPT-OSS 20B 模型：
 
 ![nosana-template](/products/nosana/nosana-template.png)
 
-1. Navigate to the [Nosana Dashboard](https://nosana.com/dashboard?utm_source=aibuilders)
-2. Log in with your Nosana account
-3. Go to the **Inference** section
-4. Click **Deploy New Model**
-5. Select **GPT-OSS 20B** from the available model templates
-6. Choose your preferred GPU configuration (recommended: NVIDIA RTX 4090 or higher)
-7. Click **Deploy** and wait for the model to be provisioned (usually takes 2-5 minutes)
-8. Once deployed, copy the **API endpoint URL** - it will look like:
+1. 导航到 [Nosana Dashboard](https://nosana.com/dashboard?utm_source=aibuilders)
+2. 使用您的 Nosana 账户登录
+3. 打开 **Deploy** 页面
+4. 从可用模型模板中选择 **GPT-OSS 20B**
+5. 选择您首选的 GPU 配置（推荐：NVIDIA RTX 4090 或更高）
+6. 点击 **部署** 并等待模型被配置（通常需要 2-5 分钟）
+7. 部署完成后，复制 **API 端点 URL** - 它将类似于：
    ```
    https://YOUR_NOSANA_URL_ID.node.k8s.prd.nos.ci
    ```
 
-### Configure Environment Variables
+### 配置环境变量
 
-Make a copy of `.env.example`, rename it to `.env`, and configure your environment variables with the Nosana endpoint:
+复制 `.env.example`，将其重命名为 `.env`，并使用 Nosana 端点配置您的环境变量：
 
 ```bash
-# For Nosana Ollama Endpoint with GPT-OSS 20B
+# 对于 Nosana Ollama 端点与 GPT-OSS 20B
 OLLAMA_API_URL=https://YOUR_NOSANA_URL_ID.node.k8s.prd.nos.ci/api
 MODEL_NAME_AT_ENDPOINT=gpt-oss:20b
 ```
 
-Replace `https://YOUR_NOSANA_URL_ID.node.k8s.prd.nos.ci` with your actual Nosana API endpoint URL after you click `Open Service` (just copy paste the page link).
+将 `https://YOUR_NOSANA_URL_ID.node.k8s.prd.nos.ci` 替换为您实际的 Nosana API 端点 URL，点击 `Open Service` 后（只需复制粘贴页面链接）。
 
 <div style="background-color: #fff3cd; border-left: 4px solid #ffc107; padding: 16px; margin: 16px 0; border-radius: 4px;">
-  <strong>⚠️ Important:</strong> Remember to put an extra <code>/api</code> at the end of the Nosana URL, otherwise your model endpoint won't work correctly.
+  <strong>⚠️ 重要：</strong> 请记得在 Nosana URL 的末尾添加一个额外的 <code>/api</code>，否则您的模型端点将无法正常工作。
 </div>
 
-Since Mastra doesn't have Ollama as a default template, you can use the following prompt with an AI assistant to help configure your project to use the Ollama model:
+## 构建智能体代码
 
+### 创建天气工具
+
+创建文件 `src/mastra/tools/weather-tool.ts`：
+
+```typescript
+import { createTool } from '@mastra/core/tools';
+import { z } from 'zod';
+
+interface GeocodingResponse {
+  results: {
+    latitude: number;
+    longitude: number;
+    name: string;
+  }[];
+}
+interface WeatherResponse {
+  current: {
+    time: string;
+    temperature_2m: number;
+    apparent_temperature: number;
+    relative_humidity_2m: number;
+    wind_speed_10m: number;
+    wind_gusts_10m: number;
+    weather_code: number;
+  };
+}
+
+export const weatherTool = createTool({
+  id: 'get-weather',
+  description: 'Get current weather for a location',
+  inputSchema: z.object({
+    location: z.string().describe('City name'),
+  }),
+  outputSchema: z.object({
+    temperature: z.number(),
+    feelsLike: z.number(),
+    humidity: z.number(),
+    windSpeed: z.number(),
+    windGust: z.number(),
+    conditions: z.string(),
+    location: z.string(),
+  }),
+  execute: async ({ context }) => {
+    return await getWeather(context.location);
+  },
+});
+
+const getWeather = async (location: string) => {
+  const geocodingUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(location)}&count=1`;
+  const geocodingResponse = await fetch(geocodingUrl);
+  const geocodingData = (await geocodingResponse.json()) as GeocodingResponse;
+
+  if (!geocodingData.results?.[0]) {
+    throw new Error(`Location '${location}' not found`);
+  }
+
+  const { latitude, longitude, name } = geocodingData.results[0];
+
+  const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,wind_gusts_10m,weather_code`;
+
+  const response = await fetch(weatherUrl);
+  const data = (await response.json()) as WeatherResponse;
+
+  return {
+    temperature: data.current.temperature_2m,
+    feelsLike: data.current.apparent_temperature,
+    humidity: data.current.relative_humidity_2m,
+    windSpeed: data.current.wind_speed_10m,
+    windGust: data.current.wind_gusts_10m,
+    conditions: getWeatherCondition(data.current.weather_code),
+    location: name,
+  };
+};
+
+function getWeatherCondition(code: number): string {
+  const conditions: Record<number, string> = {
+    0: 'Clear sky',
+    1: 'Mainly clear',
+    2: 'Partly cloudy',
+    3: 'Overcast',
+    45: 'Foggy',
+    48: 'Depositing rime fog',
+    51: 'Light drizzle',
+    53: 'Moderate drizzle',
+    55: 'Dense drizzle',
+    56: 'Light freezing drizzle',
+    57: 'Dense freezing drizzle',
+    61: 'Slight rain',
+    63: 'Moderate rain',
+    65: 'Heavy rain',
+    66: 'Light freezing rain',
+    67: 'Heavy freezing rain',
+    71: 'Slight snow fall',
+    73: 'Moderate snow fall',
+    75: 'Heavy snow fall',
+    77: 'Snow grains',
+    80: 'Slight rain showers',
+    81: 'Moderate rain showers',
+    82: 'Violent rain showers',
+    85: 'Slight snow showers',
+    86: 'Heavy snow showers',
+    95: 'Thunderstorm',
+    96: 'Thunderstorm with slight hail',
+    99: 'Thunderstorm with heavy hail',
+  };
+  return conditions[code] || 'Unknown';
+}
 ```
-I need to configure my Mastra project to use Ollama instead of OpenAI.
-Please help me:
 
-1. Update the agent configuration files to use Ollama with the following
-   settings:
-   - API URL: process.env.OLLAMA_API_URL
-   - Model: process.env.MODEL_NAME_AT_ENDPOINT
-2. Update any imports and model initialization to use the Ollama provider
-   from @ai-sdk/ollama
-3. Ensure all agents in the project are configured to use this Ollama setup
+### 创建计算器工具
+
+创建文件 `src/mastra/tools/calculator-tool.ts`：
+
+```typescript
+import { createTool } from '@mastra/core/tools';
+import { z } from 'zod';
+
+export const calculatorTool = createTool({
+  id: 'calculate',
+  description: 'Performs mathematical calculations and evaluates mathematical expressions. Supports basic arithmetic operations (addition, subtraction, multiplication, division), exponentiation, square roots, and common mathematical functions.',
+  inputSchema: z.object({
+    expression: z.string().describe('The mathematical expression to evaluate (e.g., "2 + 2", "sqrt(16)", "10 * 5 + 3")'),
+  }),
+  outputSchema: z.object({
+    result: z.number(),
+    expression: z.string(),
+  }),
+  execute: async ({ context }) => {
+    return calculate(context.expression);
+  },
+});
+
+function calculate(expression: string): { result: number; expression: string } {
+  try {
+    // Clean the expression
+    const cleanExpression = expression.trim();
+
+    // Replace common mathematical notations
+    let processedExpression = cleanExpression
+      .replace(/\^/g, '**')  // Convert ^ to ** for exponentiation
+      .replace(/×/g, '*')    // Replace × with *
+      .replace(/÷/g, '/')    // Replace ÷ with /
+      .replace(/sqrt\(([^)]+)\)/g, 'Math.sqrt($1)')  // Handle sqrt
+      .replace(/pow\(([^,]+),\s*([^)]+)\)/g, 'Math.pow($1, $2)')  // Handle pow
+      .replace(/abs\(([^)]+)\)/g, 'Math.abs($1)')  // Handle abs
+      .replace(/floor\(([^)]+)\)/g, 'Math.floor($1)')  // Handle floor
+      .replace(/ceil\(([^)]+)\)/g, 'Math.ceil($1)')  // Handle ceil
+      .replace(/round\(([^)]+)\)/g, 'Math.round($1)')  // Handle round
+      .replace(/sin\(([^)]+)\)/g, 'Math.sin($1)')  // Handle sin
+      .replace(/cos\(([^)]+)\)/g, 'Math.cos($1)')  // Handle cos
+      .replace(/tan\(([^)]+)\)/g, 'Math.tan($1)')  // Handle tan
+      .replace(/log\(([^)]+)\)/g, 'Math.log($1)')  // Handle natural log
+      .replace(/ln\(([^)]+)\)/g, 'Math.log($1)')  // Handle ln (natural log)
+      .replace(/log10\(([^)]+)\)/g, 'Math.log10($1)')  // Handle log base 10
+      .replace(/exp\(([^)]+)\)/g, 'Math.exp($1)')  // Handle exp
+      .replace(/pi/gi, 'Math.PI')  // Replace pi with Math.PI
+      .replace(/e(?!\d)/gi, 'Math.E');  // Replace e with Math.E (but not in numbers like 1e5)
+
+    // Validate that the expression only contains allowed characters
+    const allowedPattern = /^[\d+\-*/(). \t\nMath.a-zA-Z_]+$/;
+    if (!allowedPattern.test(processedExpression)) {
+      throw new Error('Expression contains invalid characters');
+    }
+
+    // Use Function constructor for safer evaluation than eval
+    // This still evaluates code, but in a more controlled way
+    const result = new Function(`'use strict'; return (${processedExpression})`)();
+
+    // Validate the result is a number
+    if (typeof result !== 'number' || !isFinite(result)) {
+      throw new Error('Expression did not evaluate to a valid number');
+    }
+
+    return {
+      result: result,
+      expression: cleanExpression,
+    };
+  } catch (error) {
+    throw new Error(`Failed to calculate expression: ${error instanceof Error ? error.message : 'Unknown error'}`);
+  }
+}
 ```
 
-### Start Your Mastra Project
+### 创建评分器
 
-After you've set up your project, simply run the following command to start everything:
+创建文件 `src/mastra/scorers/weather-scorer.ts`：
+
+```typescript
+import { z } from 'zod';
+import { createToolCallAccuracyScorerCode } from '@mastra/evals/scorers/code';
+import { createCompletenessScorer } from '@mastra/evals/scorers/code';
+import { createScorer } from '@mastra/core/scores';
+import { createOllama } from 'ollama-ai-provider-v2';
+
+const ollama = createOllama({
+  baseURL: process.env.OLLAMA_API_URL,
+});
+
+export const toolCallAppropriatenessScorer = createToolCallAccuracyScorerCode({
+  expectedTool: 'weatherTool',
+  strictMode: false,
+});
+
+export const completenessScorer = createCompletenessScorer();
+
+// Custom LLM-judged scorer: evaluates if non-English locations are translated appropriately
+export const translationScorer = createScorer({
+  name: 'Translation Quality',
+  description:
+    'Checks that non-English location names are translated and used correctly',
+  type: 'agent',
+  judge: {
+    model: ollama(process.env.MODEL_NAME_AT_ENDPOINT),
+    instructions:
+      'You are an expert evaluator of translation quality for geographic locations. ' +
+      'Determine whether the user text mentions a non-English location and whether the assistant correctly uses an English translation of that location. ' +
+      'Be lenient with transliteration differences and diacritics. ' +
+      'Return only the structured JSON matching the provided schema.',
+  },
+})
+  .preprocess(({ run }) => {
+    const userText = (run.input?.inputMessages?.[0]?.content as string) || '';
+    const assistantText = (run.output?.[0]?.content as string) || '';
+    return { userText, assistantText };
+  })
+  .analyze({
+    description:
+      'Extract location names and detect language/translation adequacy',
+    outputSchema: z.object({
+      nonEnglish: z.boolean(),
+      translated: z.boolean(),
+      confidence: z.number().min(0).max(1).default(1),
+      explanation: z.string().default(''),
+    }),
+    createPrompt: ({ results }) => `
+            You are evaluating if a weather assistant correctly handled translation of a non-English location.
+            User text:
+            """
+            ${results.preprocessStepResult.userText}
+            """
+            Assistant response:
+            """
+            ${results.preprocessStepResult.assistantText}
+            """
+            Tasks:
+            1) Identify if the user mentioned a location that appears non-English.
+            2) If non-English, check whether the assistant used a correct English translation of that location in its response.
+            3) Be lenient with transliteration differences (e.g., accents/diacritics).
+            Return JSON with fields:
+            {
+            "nonEnglish": boolean,
+            "translated": boolean,
+            "confidence": number, // 0-1
+            "explanation": string
+            }
+        `,
+  })
+  .generateScore(({ results }) => {
+    const r = (results as any)?.analyzeStepResult || {};
+    if (!r.nonEnglish) return 1; // If not applicable, full credit
+    if (r.translated)
+      return Math.max(0, Math.min(1, 0.7 + 0.3 * (r.confidence ?? 1)));
+    return 0; // Non-English but not translated
+  })
+  .generateReason(({ results, score }) => {
+    const r = (results as any)?.analyzeStepResult || {};
+    return `Translation scoring: nonEnglish=${r.nonEnglish ?? false}, translated=${r.translated ?? false}, confidence=${r.confidence ?? 0}. Score=${score}. ${r.explanation ?? ''}`;
+  });
+
+export const scorers = {
+  toolCallAppropriatenessScorer,
+  completenessScorer,
+  translationScorer,
+};
+```
+
+### 创建天气智能体
+
+创建文件 `src/mastra/agents/weather-agent.ts`：
+
+```typescript
+import { Agent } from '@mastra/core/agent';
+import { Memory } from '@mastra/memory';
+import { LibSQLStore } from '@mastra/libsql';
+import { weatherTool } from '../tools/weather-tool';
+import { calculatorTool } from '../tools/calculator-tool';
+import { scorers } from '../scorers/weather-scorer';
+import { createOllama } from 'ollama-ai-provider-v2';
+
+const ollama = createOllama({
+  baseURL: process.env.OLLAMA_API_URL,
+});
+
+export const weatherAgent = new Agent({
+  name: 'Weather Agent',
+  instructions: `
+      You are a helpful assistant that provides accurate weather information and can perform mathematical calculations.
+
+      Your primary functions are:
+      1. Help users get weather details for specific locations
+      2. Perform mathematical calculations and solve math problems
+
+      When handling weather requests:
+      - Always ask for a location if none is provided
+      - If the location name isn't in English, please translate it
+      - If giving a location with multiple parts (e.g. "New York, NY"), use the most relevant part (e.g. "New York")
+      - Include relevant details like humidity, wind conditions, and precipitation
+      - Keep responses concise but informative
+      - If the user asks for activities and provides the weather forecast, suggest activities based on the weather forecast.
+      - If the user asks for activities, respond in the format they request.
+      - Use the weatherTool to fetch current weather data.
+
+      When handling math or calculation requests:
+      - Use the calculatorTool for any mathematical operations, expressions, or calculations
+      - Support basic arithmetic (addition, subtraction, multiplication, division)
+      - Support advanced operations (exponentiation, square roots, trigonometric functions)
+      - Show the calculation result clearly to the user
+      - If the user asks for step-by-step solutions, explain your reasoning
+`,
+  model: ollama(process.env.MODEL_NAME_AT_ENDPOINT),
+  tools: { weatherTool, calculatorTool },
+  scorers: {
+    toolCallAppropriateness: {
+      scorer: scorers.toolCallAppropriatenessScorer,
+      sampling: {
+        type: 'ratio',
+        rate: 1,
+      },
+    },
+    completeness: {
+      scorer: scorers.completenessScorer,
+      sampling: {
+        type: 'ratio',
+        rate: 1,
+      },
+    },
+    translation: {
+      scorer: scorers.translationScorer,
+      sampling: {
+        type: 'ratio',
+        rate: 1,
+      },
+    },
+  },
+  memory: new Memory({
+    storage: new LibSQLStore({
+      url: 'file:../mastra.db', // path is relative to the .mastra/output directory
+    }),
+  }),
+});
+```
+
+### 创建天气工作流
+
+创建文件 `src/mastra/workflows/weather-workflow.ts`：
+
+```typescript
+import { createStep, createWorkflow } from '@mastra/core/workflows';
+import { z } from 'zod';
+
+const forecastSchema = z.object({
+  date: z.string(),
+  maxTemp: z.number(),
+  minTemp: z.number(),
+  precipitationChance: z.number(),
+  condition: z.string(),
+  location: z.string(),
+});
+
+function getWeatherCondition(code: number): string {
+  const conditions: Record<number, string> = {
+    0: 'Clear sky',
+    1: 'Mainly clear',
+    2: 'Partly cloudy',
+    3: 'Overcast',
+    45: 'Foggy',
+    48: 'Depositing rime fog',
+    51: 'Light drizzle',
+    53: 'Moderate drizzle',
+    55: 'Dense drizzle',
+    61: 'Slight rain',
+    63: 'Moderate rain',
+    65: 'Heavy rain',
+    71: 'Slight snow fall',
+    73: 'Moderate snow fall',
+    75: 'Heavy snow fall',
+    95: 'Thunderstorm',
+  };
+  return conditions[code] || 'Unknown';
+}
+
+const fetchWeather = createStep({
+  id: 'fetch-weather',
+  description: 'Fetches weather forecast for a given city',
+  inputSchema: z.object({
+    city: z.string().describe('The city to get the weather for'),
+  }),
+  outputSchema: forecastSchema,
+  execute: async ({ inputData }) => {
+    if (!inputData) {
+      throw new Error('Input data not found');
+    }
+
+    const geocodingUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(inputData.city)}&count=1`;
+    const geocodingResponse = await fetch(geocodingUrl);
+    const geocodingData = (await geocodingResponse.json()) as {
+      results: { latitude: number; longitude: number; name: string }[];
+    };
+
+    if (!geocodingData.results?.[0]) {
+      throw new Error(`Location '${inputData.city}' not found`);
+    }
+
+    const { latitude, longitude, name } = geocodingData.results[0];
+
+    const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=precipitation,weathercode&timezone=auto,&hourly=precipitation_probability,temperature_2m`;
+    const response = await fetch(weatherUrl);
+    const data = (await response.json()) as {
+      current: {
+        time: string;
+        precipitation: number;
+        weathercode: number;
+      };
+      hourly: {
+        precipitation_probability: number[];
+        temperature_2m: number[];
+      };
+    };
+
+    const forecast = {
+      date: new Date().toISOString(),
+      maxTemp: Math.max(...data.hourly.temperature_2m),
+      minTemp: Math.min(...data.hourly.temperature_2m),
+      condition: getWeatherCondition(data.current.weathercode),
+      precipitationChance: data.hourly.precipitation_probability.reduce(
+        (acc, curr) => Math.max(acc, curr),
+        0,
+      ),
+      location: name,
+    };
+
+    return forecast;
+  },
+});
+
+const planActivities = createStep({
+  id: 'plan-activities',
+  description: 'Suggests activities based on weather conditions',
+  inputSchema: forecastSchema,
+  outputSchema: z.object({
+    activities: z.string(),
+  }),
+  execute: async ({ inputData, mastra }) => {
+    const forecast = inputData;
+
+    if (!forecast) {
+      throw new Error('Forecast data not found');
+    }
+
+    const agent = mastra?.getAgent('weatherAgent');
+    if (!agent) {
+      throw new Error('Weather agent not found');
+    }
+
+    const prompt = `Based on the following weather forecast for ${forecast.location}, suggest appropriate activities:
+      ${JSON.stringify(forecast, null, 2)}
+      For each day in the forecast, structure your response exactly as follows:
+
+      📅 [Day, Month Date, Year]
+      ═══════════════════════════
+
+      🌡️ WEATHER SUMMARY
+      • Conditions: [brief description]
+      • Temperature: [X°C/Y°F to A°C/B°F]
+      • Precipitation: [X% chance]
+
+      🌅 MORNING ACTIVITIES
+      Outdoor:
+      • [Activity Name] - [Brief description including specific location/route]
+        Best timing: [specific time range]
+        Note: [relevant weather consideration]
+
+      🌞 AFTERNOON ACTIVITIES
+      Outdoor:
+      • [Activity Name] - [Brief description including specific location/route]
+        Best timing: [specific time range]
+        Note: [relevant weather consideration]
+
+      🏠 INDOOR ALTERNATIVES
+      • [Activity Name] - [Brief description including specific venue]
+        Ideal for: [weather condition that would trigger this alternative]
+
+      ⚠️ SPECIAL CONSIDERATIONS
+      • [Any relevant weather warnings, UV index, wind conditions, etc.]
+
+      Guidelines:
+      - Suggest 2-3 time-specific outdoor activities per day
+      - Include 1-2 indoor backup options
+      - For precipitation >50%, lead with indoor activities
+      - All activities must be specific to the location
+      - Include specific venues, trails, or locations
+      - Consider activity intensity based on temperature
+      - Keep descriptions concise but informative
+
+      Maintain this exact formatting for consistency, using the emoji and section headers as shown.`;
+
+    const response = await agent.stream([
+      {
+        role: 'user',
+        content: prompt,
+      },
+    ]);
+
+    let activitiesText = '';
+
+    for await (const chunk of response.textStream) {
+      process.stdout.write(chunk);
+      activitiesText += chunk;
+    }
+
+    return {
+      activities: activitiesText,
+    };
+  },
+});
+
+const weatherWorkflow = createWorkflow({
+  id: 'weather-workflow',
+  inputSchema: z.object({
+    city: z.string().describe('The city to get the weather for'),
+  }),
+  outputSchema: z.object({
+    activities: z.string(),
+  }),
+})
+  .then(fetchWeather)
+  .then(planActivities);
+
+weatherWorkflow.commit();
+
+export { weatherWorkflow };
+```
+
+### 创建 Mastra 入口文件
+
+创建文件 `src/mastra/index.ts`：
+
+```typescript
+import { Mastra } from '@mastra/core/mastra';
+import { PinoLogger } from '@mastra/loggers';
+import { LibSQLStore } from '@mastra/libsql';
+import { weatherWorkflow } from './workflows/weather-workflow';
+import { weatherAgent } from './agents/weather-agent';
+import { toolCallAppropriatenessScorer, completenessScorer, translationScorer } from './scorers/weather-scorer';
+
+export const mastra = new Mastra({
+  workflows: { weatherWorkflow },
+  agents: { weatherAgent },
+  scorers: { toolCallAppropriatenessScorer, completenessScorer, translationScorer },
+  storage: new LibSQLStore({
+    // stores observability, scores, ... into memory storage, if it needs to persist, change to file:../mastra.db
+    url: ":memory:",
+  }),
+  logger: new PinoLogger({
+    name: 'Mastra',
+    level: 'info',
+  }),
+  telemetry: {
+    // Telemetry is deprecated and will be removed in the Nov 4th release
+    enabled: false, 
+  },
+  observability: {
+    // Enables DefaultExporter and CloudExporter for AI tracing
+    default: { enabled: true }, 
+  },
+});
+```
+
+### 安装依赖
+
+安装所有项目依赖：
 
 ```bash
-pnpm run dev
+npm install
 ```
 
-You should see output like this:
+### 启动您的 Mastra 项目
+
+在您设置好项目后，只需运行以下命令以启动一切：
+
+```bash
+npm run dev
+```
+
+您应该会看到类似以下的输出：
 
 ```
 ...
@@ -132,267 +762,112 @@ You should see output like this:
 │ API:        http://localhost:4111/api
 ```
 
-Click the `Playground` link shown in your console output (http://localhost:4111/) , you should see `gtp-oss:20b` listed as the model for your default weather agent.
+点击控制台输出中显示的 `Playground` 链接 (http://localhost:4111/)，您应该会看到 `gtp-oss:20b` 列为您默认天气智能体的模型。
 ![mastra_gpt_oss_20b](/products/nosana/mastra_gpt_oss_20b.png)
 
-If you ask the model as question like `what's the weather like in Singapore today?`, it should should you the tool response of the weather condition in Singapore today.
+如果您向模型询问诸如 `新加坡今天的天气怎么样？` 的问题，它应该会向您展示新加坡今天天气状况的工具响应。
 ![mastra_weather_test](/products/nosana/mastra_weather_test.png)
 
-## Building Your First Agent
+## 测试和验证
 
-### Creating a Custom Agent
+### 使用 Mastra Playground
 
-Agents in Mastra are autonomous systems that combine LLMs with tools to accomplish tasks. Create a new agent file:
+Mastra Playground提供交互式测试功能：
 
-```typescript
-// src/mastra/agents/assistant.ts
-import { Agent } from '@mastra/core/agent';
-import { openai } from '@ai-sdk/openai';
+1. 导航到 `http://localhost:4111`
+2. 使用不同的提示测试智能体
+3. 检查工具调用和执行跟踪
+4. 调试智能体决策过程
+5. 监控工作流执行步骤
 
-export const assistantAgent = new Agent({
-  name: 'Personal Assistant',
-  instructions: `You are a helpful personal assistant that can:
-    - Answer questions about various topics
-    - Help with task management
-    - Provide recommendations
-    
-    Always be concise and accurate in your responses.
-    Use available tools when needed to accomplish tasks.`,
-  model: openai('gpt-4o-mini'),
-  tools: {},
-});
+### 测试天气智能体
+
+尝试以下提示来测试智能体的不同功能：
+
+**天气查询：**
+- "What's the weather in Tokyo?"
+- "北京今天天气怎么样？"
+- "Tell me the weather conditions in London"
+
+**数学计算：**
+- "Calculate 25 * 4 + 10"
+- "What is sqrt(144)?"
+- "Compute 2^10"
+
+**工作流测试：**
+- 在 Playground 中选择 `weather-workflow`
+- 输入城市名称（如 "Singapore"）
+- 观察工作流获取天气数据并生成活动建议
+
+## Docker 部署
+
+创建 `Dockerfile`：
+
+```dockerfile
+FROM node:20-alpine
+
+WORKDIR /app
+
+# Copy package files
+COPY package*.json ./
+
+# Install dependencies
+RUN npm install
+
+# Copy source code and config files
+COPY . .
+
+# Expose ports for API and Playground
+EXPOSE 3000 4111
+
+# Set environment variables
+ENV HOST=0.0.0.0
+ENV PORT=4111
+
+# Use dev mode to serve the playground (dev mode includes the playground interface)
+CMD ["sh", "-c", "HOST=0.0.0.0 npm run dev"]
 ```
 
-### Implementing Custom Tools
+构建并运行 Docker 容器：
 
-Tools extend agent capabilities by connecting to external APIs and services. Create a tool for fetching data:
-
-```typescript
-// src/mastra/tools/index.ts
-import { createTool } from '@mastra/core';
-import { z } from 'zod';
-
-export const searchTool = createTool({
-  id: 'web-search',
-  description: 'Search the web for information on a given topic',
-  inputSchema: z.object({
-    query: z.string().describe('The search query'),
-  }),
-  outputSchema: z.object({
-    results: z.string().describe('Search results summary'),
-  }),
-  execute: async ({ context }) => {
-    const { query } = context;
-    const response = await fetch(
-      `https://api.example.com/search?q=${encodeURIComponent(query)}`
-    );
-    const data = await response.json();
-    
-    return {
-      results: data.summary || 'No results found',
-    };
-  },
-});
-
-export const calculatorTool = createTool({
-  id: 'calculator',
-  description: 'Perform mathematical calculations',
-  inputSchema: z.object({
-    expression: z.string().describe('Mathematical expression to evaluate'),
-  }),
-  outputSchema: z.object({
-    result: z.number(),
-  }),
-  execute: async ({ context }) => {
-    const { expression } = context;
-    try {
-      const result = eval(expression);
-      return { result: parseFloat(result) };
-    } catch (error) {
-      throw new Error('Invalid mathematical expression');
-    }
-  },
-});
+```bash
+docker build -t mastra-agent .
+docker run -p 4111:4111 --env-file .env mastra-agent
 ```
 
-Add tools to your agent:
+## 最佳实践和提示
 
-```typescript
-import { assistantAgent } from './agents/assistant';
-import { searchTool, calculatorTool } from './tools';
+### 智能体设计
+- 编写清晰、详细的系统提示，定义角色和能力
+- 从简单的智能体开始，逐渐增加复杂性
+- 在集成之前单独测试工具
 
-export const enhancedAgent = new Agent({
-  name: 'Enhanced Assistant',
-  instructions: assistantAgent.instructions,
-  model: openai('gpt-4o-mini'),
-  tools: { searchTool, calculatorTool },
-});
-```
-### Creating a Research Workflow
-Workflows orchestrate complex sequences of agent and tool executions with control flow logic.
+### 工具实现
+- 提供描述性工具描述，以便更好地理解 LLM
+- 在工具执行函数中实现适当的错误处理
+- 使用 Zod 模式进行类型安全的输入/输出验证
 
-```typescript
-// src/mastra/workflows/research.ts
-import { Step, Workflow, createWorkflow } from '@mastra/core/workflows';
-import { z } from 'zod';
-import { researchAgent } from '../agents/research';
-import { writerAgent } from '../agents/writer';
+### 性能优化
+- 使用流式响应以获得实时用户反馈
+- 对昂贵的操作实现缓存
+- 限制 maxSteps 以防止无限循环
+- 监控资源使用情况并优化效率
+- 实现适当的日志记录和可观察性
 
-const researchStep = new Step({
-  id: 'research',
-  execute: async ({ context }) => {
-    const { topic } = context.triggerData;
-    
-    const result = await researchAgent.generate(
-      `Research comprehensive information about: ${topic}`
-    );
-    
-    return { research: result.text };
-  },
-});
+## 结论
 
-const writeStep = new Step({
-  id: 'write',
-  execute: async ({ context }) => {
-    const research = context.getStepResult('research')?.research;
-    
-    const result = await writerAgent.generate(
-      `Write a detailed article using this research: ${research}`
-    );
-    
-    return { article: result.text };
-  },
-});
+您已经学习了如何使用 Mastra 框架和 Nosana 的开源模型构建智能智能体。本教程涵盖了设置开发环境、创建自定义智能体、实现工具和工作流、添加记忆功能以及使用 Mastra Playground 在本地测试一切。
 
-export const researchWorkflow = createWorkflow({
-  name: 'research-and-write',
-  triggerSchema: z.object({
-    topic: z.string(),
-  }),
-})
-  .then(researchStep)
-  .then(writeStep)
-  .commit();
-```
+关键要点包括：
+- 理解 Mastra 的核心功能：智能体、工具、工作流和记忆
+- 通过 Ollama 连接到 Nosana 的开源模型
+- 构建具有特定能力的自定义智能体
+- 创建具有类型安全的工具，使用 Zod 模式
+- 实现多步骤工作流
+- 使用Playground测试和验证智能体
 
-Execute workflows programmatically:
+## 下一步
 
-```typescript
-const result = await researchWorkflow.execute({
-  triggerData: { topic: 'Quantum Computing' },
-});
-
-console.log(result.results.write.article);
-```
-
-### Adding Agent Memory
-
-Memory enables agents to maintain context across conversations and recall previous interactions.
-
-```typescript
-import { Agent } from '@mastra/core/agent';
-import { Memory } from '@mastra/memory';
-
-export const memoryAgent = new Agent({
-  name: 'Memory-Enabled Assistant',
-  instructions: 'You remember past conversations and provide personalized responses.',
-  model: openai('gpt-4o-mini'),
-  memory: new Memory(),
-  tools: {},
-});
-```
-
-Use memory in conversations:
-
-```typescript
-const response = await memoryAgent.generate(
-  'My name is Alex and I work in finance',
-  {
-    memory: {
-      thread: 'user-123',
-      resourceid: 'conversation',
-    },
-  }
-);
-
-const followUp = await memoryAgent.generate(
-  'What did I say my profession was?',
-  {
-    memory: {
-      thread: 'user-123',
-      resourceid: 'conversation',
-    },
-  }
-);
-```
-
-## Testing and Validation
-
-### Using the Mastra Playground
-
-The Mastra Playground provides interactive testing capabilities:
-
-1. Navigate to `http://localhost:4111`
-2. Test agents with different prompts
-3. Inspect tool calls and execution traces
-4. Debug agent decision-making processes
-5. Monitor workflow execution steps
-
-### Implementing Evals
-
-Evals help measure and track agent performance:
-
-```typescript
-import { createEval } from '@mastra/core';
-
-const accuracyEval = createEval({
-  name: 'response-accuracy',
-  evaluate: async ({ output, expected }) => {
-    const score = calculateSimilarity(output, expected);
-    return {
-      score,
-      passed: score > 0.8,
-      metadata: { output, expected },
-    };
-  },
-});
-```
-
-## Best Practices and Tips
-
-### Agent Design
-- Write clear, detailed system prompts that define roles and capabilities
-- Start with simple agents and gradually add complexity
-- Test tools in isolation before integrating them
-
-### Tool Implementation
-- Provide descriptive tool descriptions for better LLM understanding
-- Implement proper error handling in tool execute functions
-- Use Zod schemas for type-safe input/output validation
-
-### Performance Optimization
-- Use streaming responses for real-time user feedback
-- Implement caching for expensive operations
-- Limit maxSteps to prevent infinite loops
-- Monitor resource usage and optimize for efficiency
-- Implement proper logging and observability
-
-## Conclusion
-
-You have learned to build intelligent AI agents using the Mastra framework with open-source models from Nosana. This tutorial covered setting up your development environment, creating custom agents, implementing tools and workflows, adding memory capabilities, and testing everything locally using the Mastra Playground.
-
-Key takeaways include:
-- Understanding Mastra's core primitives: agents, tools, workflows, and memory
-- Connecting to Nosana's open-source models via Ollama
-- Building custom agents with specific capabilities
-- Creating type-safe tools with Zod schemas
-- Implementing multi-step workflows
-- Testing and validating agents using the playground
-
-## Next Steps
-
-To continue your journey with Mastra:
-- Explore the [Mastra documentation](https://mastra.ai/docs) for advanced features like RAG pipelines and multi-agent systems
-- Join the Mastra community to connect with other builders
-- Experiment with different Nosana models and configurations
-- Build more complex workflows and integrations
+要继续您的智能体构建之旅：
+- 尝试不同的 Nosana 模型和配置
+- 构建更复杂的工作流和集成
