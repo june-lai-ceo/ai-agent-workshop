@@ -11,8 +11,8 @@ export const mastra = new Mastra({
   agents: { weatherAgent },
   scorers: { toolCallAppropriatenessScorer, completenessScorer, translationScorer },
   storage: new LibSQLStore({
-    // stores observability, scores, ... into memory storage, if it needs to persist, change to file:../mastra.db
-    url: ":memory:",
+    // Persistent file-based storage for observability, scores, etc.
+    url: "file:../mastra.db",
   }),
   logger: new PinoLogger({
     name: 'Mastra',
