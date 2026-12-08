@@ -5,6 +5,7 @@ import { LibSQLStore } from '@mastra/libsql';
 import { weatherWorkflow } from './workflows/weather-workflow';
 import { weatherAgent } from './agents/weather-agent';
 import { toolCallAppropriatenessScorer, completenessScorer, translationScorer } from './scorers/weather-scorer';
+import { blockClientModelOverridesMiddleware } from './security/sanitize-agent-request-body';
 
 export const mastra = new Mastra({
   workflows: { weatherWorkflow },
@@ -25,5 +26,13 @@ export const mastra = new Mastra({
   observability: {
     // Enables DefaultExporter and CloudExporter for AI tracing
     default: { enabled: true }, 
+  },
+  server: {
+    middleware: [
+      {
+        path: '/api/*',
+        handler: blockClientModelOverridesMiddleware,
+      },
+    ],
   },
 });
