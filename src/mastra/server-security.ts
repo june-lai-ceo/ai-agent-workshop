@@ -60,6 +60,32 @@ export function assertNoClientModelOverridesInBody(body: unknown): void {
     const nested = structuredOutput as Record<string, unknown>;
     rejectClientModelField('structuredOutput.model', nested.model);
   }
+
+  if (record.memory !== undefined) {
+    rejectClientModelFieldsUnder(record.memory, 'memory');
+  }
+}
+
+/** Client `memory` options (e.g. threads.generateTitle.model) can override LLM routing. */
+function rejectClientModelFieldsUnder(value: unknown, pathPrefix: string): void {
+  if (!value || typeof value !== 'object') {
+    return;
+  }
+
+  if (Array.isArray(value)) {
+    for (let index = 0; index < value.length; index++) {
+      rejectClientModelFieldsUnder(value[index], `${pathPrefix}[${index}]`);
+    }
+    return;
+  }
+
+  for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
+    const path = `${pathPrefix}.${key}`;
+    if (key === 'model' || key === 'selectedModel') {
+      rejectClientModelField(path, child);
+    }
+    rejectClientModelFieldsUnder(child, path);
+  }
 }
 
 /** Parse JSON body regardless of Content-Type (handlers still call req.json()). */
