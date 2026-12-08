@@ -1,8 +1,8 @@
 node_modules
 npm-debug.log
-# .env - commented out so production env vars are included
-.env.development
-.env.local
+.env
+.env.*
+!.env.example
 *.db
 *.db-*
 .git
