@@ -101,15 +101,30 @@ function requiresApiKeyWhenConfigured(path: string): boolean {
   return /^\/\.well-known\/[^/]+\/agent-card\.json$/.test(path);
 }
 
-/** Mastra surfaces agents on A2A routes outside /api; this workshop does not use them. */
-function isDisabledMastraSurfaceRoute(path: string): boolean {
+/** POST routes that mutate in-memory agent config (playground / dev control plane). */
+const DISABLED_AGENT_MUTATION_POST = [
+  /^\/api\/agents\/[^/]+\/model$/,
+  /^\/api\/agents\/[^/]+\/models\/reorder$/,
+  /^\/api\/agents\/[^/]+\/models\/[^/]+$/,
+  /^\/api\/agents\/[^/]+\/instructions$/,
+  /^\/api\/agents\/[^/]+\/instructions\/enhance$/,
+] as const;
+
+/** Mastra dev surfaces this workshop does not expose to anonymous callers. */
+function isDisabledMastraSurfaceRoute(path: string, method: string): boolean {
   if (path.startsWith('/api/agent-builder')) {
     return true;
   }
   if (path.startsWith('/a2a/')) {
     return true;
   }
-  return /^\/\.well-known\/[^/]+\/agent-card\.json$/.test(path);
+  if (/^\/\.well-known\/[^/]+\/agent-card\.json$/.test(path)) {
+    return true;
+  }
+  if (method === 'POST') {
+    return DISABLED_AGENT_MUTATION_POST.some((pattern) => pattern.test(path));
+  }
+  return false;
 }
 
 /**
@@ -141,7 +156,7 @@ export const hardenMastraServerMiddleware: MiddlewareHandler = async (c, next) =
     return authFailure;
   }
 
-  if (isDisabledMastraSurfaceRoute(c.req.path)) {
+  if (isDisabledMastraSurfaceRoute(c.req.path, c.req.method)) {
     return c.json({ error: 'Not found' }, 404);
   }
 
