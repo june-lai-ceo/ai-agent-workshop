@@ -91,16 +91,37 @@ function getBearerOrQueryApiKey(c: {
   return c.req.query('apiKey') ?? null;
 }
 
+function requiresApiKeyWhenConfigured(path: string): boolean {
+  if (path.startsWith('/api/')) {
+    return true;
+  }
+  if (path.startsWith('/a2a/')) {
+    return true;
+  }
+  return /^\/\.well-known\/[^/]+\/agent-card\.json$/.test(path);
+}
+
+/** Mastra surfaces agents on A2A routes outside /api; this workshop does not use them. */
+function isDisabledMastraSurfaceRoute(path: string): boolean {
+  if (path.startsWith('/api/agent-builder')) {
+    return true;
+  }
+  if (path.startsWith('/a2a/')) {
+    return true;
+  }
+  return /^\/\.well-known\/[^/]+\/agent-card\.json$/.test(path);
+}
+
 /**
- * When MASTRA_API_KEY is set, require it for all /api/* routes. Unlike Mastra's
- * experimental_auth, this does not honor the dev-playground header bypass.
+ * When MASTRA_API_KEY is set, require it on agent HTTP surfaces (/api/*, A2A, agent-card).
+ * Unlike Mastra experimental_auth, does not honor the dev-playground header bypass.
  */
 function enforceConfiguredApiKey(c: {
   req: { path: string; header: (name: string) => string | undefined; query: (name: string) => string | undefined };
   json: (data: unknown, status?: number) => Response;
 }): Response | undefined {
   const configuredKey = process.env.MASTRA_API_KEY;
-  if (!configuredKey || !c.req.path.startsWith('/api/')) {
+  if (!configuredKey || !requiresApiKeyWhenConfigured(c.req.path)) {
     return undefined;
   }
   const token = getBearerOrQueryApiKey(c);
@@ -120,7 +141,7 @@ export const hardenMastraServerMiddleware: MiddlewareHandler = async (c, next) =
     return authFailure;
   }
 
-  if (c.req.path.startsWith('/api/agent-builder')) {
+  if (isDisabledMastraSurfaceRoute(c.req.path)) {
     return c.json({ error: 'Not found' }, 404);
   }
 
