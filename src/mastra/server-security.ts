@@ -88,9 +88,78 @@ function rejectClientModelFieldsUnder(value: unknown, pathPrefix: string): void 
   }
 }
 
-/** Parse JSON body regardless of Content-Type (handlers still call req.json()). */
+/** Match Mastra default `server.bodySizeLimit` (4.5 MiB). */
+const MAX_REQUEST_BODY_BYTES = Math.floor(4.5 * 1024 * 1024);
+
+class RequestBodyTooLargeError extends Error {
+  constructor() {
+    super('Request body too large');
+    this.name = 'RequestBodyTooLargeError';
+  }
+}
+
+function shouldInspectBodyForClientModels(path: string, method: string): boolean {
+  if (method !== 'POST' && method !== 'PUT') {
+    return false;
+  }
+  return path.startsWith('/api/agents/');
+}
+
+function concatUint8Arrays(chunks: Uint8Array[], totalBytes: number): Uint8Array {
+  const merged = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return merged;
+}
+
+/** Parse JSON body regardless of Content-Type, capped before route bodyLimit runs. */
 async function readJsonBody(request: Request): Promise<unknown | undefined> {
-  const text = await request.clone().text();
+  const contentLength = request.headers.get('content-length');
+  if (contentLength !== null) {
+    const length = Number(contentLength);
+    if (!Number.isNaN(length) && length > MAX_REQUEST_BODY_BYTES) {
+      throw new RequestBodyTooLargeError();
+    }
+  }
+
+  const readable = request.clone().body;
+  if (!readable) {
+    return undefined;
+  }
+
+  const reader = readable.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) {
+        break;
+      }
+      if (!value) {
+        continue;
+      }
+      totalBytes += value.byteLength;
+      if (totalBytes > MAX_REQUEST_BODY_BYTES) {
+        throw new RequestBodyTooLargeError();
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  if (totalBytes === 0) {
+    return undefined;
+  }
+
+  const bytes =
+    chunks.length === 1 ? chunks[0]! : concatUint8Arrays(chunks, totalBytes);
+  const text = new TextDecoder().decode(bytes);
   if (!text.trim()) {
     return undefined;
   }
@@ -187,13 +256,16 @@ export const hardenMastraServerMiddleware: MiddlewareHandler = async (c, next) =
   try {
     sanitizeRuntimeContext(c.get('runtimeContext'));
 
-    if (c.req.method === 'POST' || c.req.method === 'PUT') {
+    if (shouldInspectBodyForClientModels(c.req.path, c.req.method)) {
       const body = await readJsonBody(c.req.raw);
       if (body !== undefined) {
         assertNoClientModelOverridesInBody(body);
       }
     }
   } catch (error) {
+    if (error instanceof RequestBodyTooLargeError) {
+      return c.json({ error: error.message }, 413);
+    }
     const message =
       error instanceof Error ? error.message : 'Invalid runtime context';
     return c.json({ error: message }, 400);
