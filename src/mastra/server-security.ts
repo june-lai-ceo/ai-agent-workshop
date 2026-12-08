@@ -36,24 +36,31 @@ export function sanitizeRuntimeContext(runtimeContext: RuntimeContext): void {
 }
 
 /**
- * Agent generate/stream handlers merge `body.runtimeContext` again and pass
- * top-level `body.model` into `agent.generate` — outside Hono runtimeContext.
+ * Agent generate/stream spread request JSON into `agent.generate` / `agent.stream`
+ * (top-level `model`, nested `runtimeContext`, `structuredOutput.model`, etc.).
  */
 export function assertNoClientModelOverridesInBody(body: unknown): void {
-  if (!body || typeof body !== 'object') {
+  walkForClientModelOverrides(body);
+}
+
+function walkForClientModelOverrides(value: unknown, key?: string): void {
+  if (key === 'model' || key === 'selectedModel') {
+    rejectClientModelField(key, value);
+  }
+
+  if (!value || typeof value !== 'object') {
     return;
   }
-  const record = body as Record<string, unknown>;
 
-  rejectClientModelField('model', record.model);
-
-  const nestedRuntimeContext = record.runtimeContext;
-  if (!nestedRuntimeContext || typeof nestedRuntimeContext !== 'object') {
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      walkForClientModelOverrides(item);
+    }
     return;
   }
-  const nested = nestedRuntimeContext as Record<string, unknown>;
-  for (const key of CLIENT_MODEL_CONTEXT_KEYS) {
-    rejectClientModelField(key, nested[key]);
+
+  for (const [childKey, child] of Object.entries(value as Record<string, unknown>)) {
+    walkForClientModelOverrides(child, childKey);
   }
 }
 
