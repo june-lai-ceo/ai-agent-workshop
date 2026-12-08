@@ -5,11 +5,13 @@ import { LibSQLStore } from '@mastra/libsql';
 import { weatherWorkflow } from './workflows/weather-workflow';
 import { weatherAgent } from './agents/weather-agent';
 import { toolCallAppropriatenessScorer, completenessScorer, translationScorer } from './scorers/weather-scorer';
+import { buildServerConfig } from './server-security';
 
 export const mastra = new Mastra({
   workflows: { weatherWorkflow },
   agents: { weatherAgent },
   scorers: { toolCallAppropriatenessScorer, completenessScorer, translationScorer },
+  server: buildServerConfig(),
   storage: new LibSQLStore({
     // Persistent file-based storage for observability, scores, etc.
     url: "file:../mastra.db",
