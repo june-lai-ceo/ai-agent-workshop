@@ -36,31 +36,29 @@ export function sanitizeRuntimeContext(runtimeContext: RuntimeContext): void {
 }
 
 /**
- * Agent generate/stream spread request JSON into `agent.generate` / `agent.stream`
- * (top-level `model`, nested `runtimeContext`, `structuredOutput.model`, etc.).
+ * Mastra agent handlers only honor client model overrides at these JSON paths
+ * (not arbitrary nested `model` keys inside messages, tools, or schemas).
  */
 export function assertNoClientModelOverridesInBody(body: unknown): void {
-  walkForClientModelOverrides(body);
-}
-
-function walkForClientModelOverrides(value: unknown, key?: string): void {
-  if (key === 'model' || key === 'selectedModel') {
-    rejectClientModelField(key, value);
-  }
-
-  if (!value || typeof value !== 'object') {
+  if (!body || typeof body !== 'object') {
     return;
   }
+  const record = body as Record<string, unknown>;
 
-  if (Array.isArray(value)) {
-    for (const item of value) {
-      walkForClientModelOverrides(item);
+  rejectClientModelField('model', record.model);
+
+  const runtimeContext = record.runtimeContext;
+  if (runtimeContext && typeof runtimeContext === 'object') {
+    const nested = runtimeContext as Record<string, unknown>;
+    for (const key of CLIENT_MODEL_CONTEXT_KEYS) {
+      rejectClientModelField(`runtimeContext.${key}`, nested[key]);
     }
-    return;
   }
 
-  for (const [childKey, child] of Object.entries(value as Record<string, unknown>)) {
-    walkForClientModelOverrides(child, childKey);
+  const structuredOutput = record.structuredOutput;
+  if (structuredOutput && typeof structuredOutput === 'object') {
+    const nested = structuredOutput as Record<string, unknown>;
+    rejectClientModelField('structuredOutput.model', nested.model);
   }
 }
 
