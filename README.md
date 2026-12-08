@@ -190,6 +190,7 @@ Environment variables are defined in `.env`. The template is provided in `.env.e
 |----------|----------|-------------|-------------------|
 | `OLLAMA_API_URL` | Yes | Base URL of your Ollama-compatible API endpoint. Used by both the agent model and the translation scorer's judge model | `https://your-nosana-url.node.k8s.prd.nos.ci/api` |
 | `MODEL_NAME_AT_ENDPOINT` | Yes | Model identifier served by the endpoint. Used for `ollama(modelName)` in both the agent and the scorer judge | `gpt-oss:20b` |
+| `MASTRA_JWT_SECRET` | Yes | HMAC secret for JWT authentication on the Mastra Studio and `/api/*` routes. In Studio, add header `Authorization: Bearer <jwt>` signed with this secret | (generate a strong random string) |
 
 ### Storage
 
