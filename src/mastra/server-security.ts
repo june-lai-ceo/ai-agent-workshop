@@ -102,7 +102,8 @@ function shouldInspectBodyForClientModels(path: string, method: string): boolean
   if (method !== 'POST' && method !== 'PUT') {
     return false;
   }
-  return path.startsWith('/api/agents/');
+  // All JSON API mutations; bounded read below aligns with Mastra bodyLimit.
+  return path.startsWith('/api/');
 }
 
 function concatUint8Arrays(chunks: Uint8Array[], totalBytes: number): Uint8Array {
