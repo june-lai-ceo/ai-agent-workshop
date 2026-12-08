@@ -57,11 +57,62 @@ export function assertNoClientModelOverridesInBody(body: unknown): void {
   }
 }
 
+/** Parse JSON body regardless of Content-Type (handlers still call req.json()). */
+async function readJsonBody(request: Request): Promise<unknown | undefined> {
+  const text = await request.clone().text();
+  if (!text.trim()) {
+    return undefined;
+  }
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return undefined;
+  }
+}
+
+function getBearerOrQueryApiKey(c: {
+  req: {
+    header: (name: string) => string | undefined;
+    query: (name: string) => string | undefined;
+  };
+}): string | null {
+  const authHeader = c.req.header('Authorization');
+  const bearer = authHeader?.replace(/^Bearer\s+/i, '').trim();
+  if (bearer) {
+    return bearer;
+  }
+  return c.req.query('apiKey') ?? null;
+}
+
+/**
+ * When MASTRA_API_KEY is set, require it for all /api/* routes. Unlike Mastra's
+ * experimental_auth, this does not honor the dev-playground header bypass.
+ */
+function enforceConfiguredApiKey(c: {
+  req: { path: string; header: (name: string) => string | undefined; query: (name: string) => string | undefined };
+  json: (data: unknown, status?: number) => Response;
+}): Response | undefined {
+  const configuredKey = process.env.MASTRA_API_KEY;
+  if (!configuredKey || !c.req.path.startsWith('/api/')) {
+    return undefined;
+  }
+  const token = getBearerOrQueryApiKey(c);
+  if (!token || token !== configuredKey) {
+    return c.json({ error: 'Authentication required' }, 401);
+  }
+  return undefined;
+}
+
 /**
  * Mastra mounts built-in agent-builder workflows on every server. This workshop
  * does not use them; leaving the routes reachable allows unauthenticated RCE.
  */
 export const hardenMastraServerMiddleware: MiddlewareHandler = async (c, next) => {
+  const authFailure = enforceConfiguredApiKey(c);
+  if (authFailure) {
+    return authFailure;
+  }
+
   if (c.req.path.startsWith('/api/agent-builder')) {
     return c.json({ error: 'Not found' }, 404);
   }
@@ -70,9 +121,8 @@ export const hardenMastraServerMiddleware: MiddlewareHandler = async (c, next) =
     sanitizeRuntimeContext(c.get('runtimeContext'));
 
     if (c.req.method === 'POST' || c.req.method === 'PUT') {
-      const contentType = c.req.header('content-type');
-      if (contentType?.includes('application/json')) {
-        const body = await c.req.raw.clone().json();
+      const body = await readJsonBody(c.req.raw);
+      if (body !== undefined) {
         assertNoClientModelOverridesInBody(body);
       }
     }
@@ -85,30 +135,10 @@ export const hardenMastraServerMiddleware: MiddlewareHandler = async (c, next) =
   return next();
 };
 
-function buildExperimentalAuth():
-  | {
-      authenticateToken: (token: string) => Promise<{ id: string } | null>;
-    }
-  | undefined {
-  const apiKey = process.env.MASTRA_API_KEY;
-  if (!apiKey) {
-    return undefined;
-  }
-
-  return {
-    async authenticateToken(token: string) {
-      return token === apiKey ? { id: 'api-client' } : null;
-    },
-  };
-}
-
 export function buildServerConfig(): {
   middleware: MiddlewareHandler;
-  experimental_auth?: ReturnType<typeof buildExperimentalAuth>;
 } {
-  const experimental_auth = buildExperimentalAuth();
   return {
     middleware: hardenMastraServerMiddleware,
-    ...(experimental_auth ? { experimental_auth } : {}),
   };
 }
